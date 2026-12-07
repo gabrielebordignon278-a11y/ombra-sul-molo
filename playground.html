@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ombra sul Molo — Taverna Playground</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #151412;
+        --panel: #201d1a;
+        --border: #3a332b;
+        --text: #e6dfd5;
+        --muted: #a99d8f;
+        --accent: #d99b43;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px;
+      }
+
+      .toolbar {
+        width: min(1024px, 100%);
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13px;
+      }
+
+      .title {
+        font-weight: 700;
+        color: var(--accent);
+        letter-spacing: 0.04em;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button {
+        background: #2b2621;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 5px 10px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover {
+        border-color: var(--accent);
+      }
+
+      button[aria-pressed='true'] {
+        background: #3d2e1b;
+        border-color: var(--accent);
+        color: #ffd596;
+      }
+
+      .stage-wrap {
+        width: min(1024px, 100%);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+        background: #0d0c0b;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
+      .status-bar {
+        width: min(1024px, 100%);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="title">OMBRA SUL MOLO — Taverna di Brando (Playground)</div>
+      <div class="controls">
+        <span>Muovi: <strong>WASD / Frecce</strong></span>
+        <button id="toggle-debug" type="button" aria-pressed="false">
+          Collisioni &amp; Depth [C]
+        </button>
+        <button id="toggle-brando" type="button" aria-pressed="true">
+          Brando NPC [B]
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="taverna-canvas" width="1024" height="571"></canvas>
+    </main>
+
+    <footer class="status-bar">
+      <span id="player-readout">Krow: (0, 0) | dir: s | idle</span>
+      <span id="mouse-readout">Mouse canvas: — (attiva [C] per mappare vertici)</span>
+    </footer>
+
+    <script type="module" src="/src/playground/main.ts"></script>
+  </body>
+</html>
