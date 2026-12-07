@@ -12,6 +12,7 @@
  * `tobia`, `silas`, `bram`, `edoardo`, `gedeone`, `grugno`).
  */
 
+import { isSuspectId } from '../domain/characters';
 import type { ItemDefinition } from './types';
 
 /** Numero atteso di oggetti nel catalogo di "Ombra sul Molo". */
@@ -412,20 +413,23 @@ export function validateItemCatalog(
 
   const seenIds = new Set<string>();
   for (const item of catalog) {
-    if (seenIds.has(item.id)) {
-      throw new Error(`ID duplicato nel catalogo oggetti: "${item.id}".`);
-    }
-    seenIds.add(item.id);
+    const { id, categoria } = item;
+    const linkedSuspect: unknown = item.sospettato_collegato;
 
-    if (item.categoria === 'utilita' && item.sospettato_collegato !== null) {
+    if (seenIds.has(id)) {
+      throw new Error(`ID duplicato nel catalogo oggetti: "${id}".`);
+    }
+    seenIds.add(id);
+
+    if (categoria === 'utilita' && linkedSuspect !== null) {
       throw new Error(
-        `L'oggetto utilità "${item.id}" non può avere un sospettato collegato.`
+        `L'oggetto utilità "${id}" non può avere un sospettato collegato.`
       );
     }
 
-    if (item.categoria !== 'utilita' && !item.sospettato_collegato) {
+    if (categoria !== 'utilita' && !isSuspectId(linkedSuspect)) {
       throw new Error(
-        `L'indizio "${item.id}" (${item.categoria}) deve avere un sospettato collegato.`
+        `L'indizio "${id}" (${categoria}) deve avere un sospettato collegato valido.`
       );
     }
   }

@@ -570,24 +570,31 @@ export class InventoryManager {
    * gli oggetti del catalogo.
    */
   public deserialize(snapshot: SerializedInventoryState): void {
-    if (!snapshot || snapshot.version !== 1 || typeof snapshot.items !== 'object') {
+    if (
+      !snapshot ||
+      snapshot.version !== 1 ||
+      !snapshot.items ||
+      typeof snapshot.items !== 'object' ||
+      Array.isArray(snapshot.items)
+    ) {
       throw new Error(
         'Snapshot inventario non valido o versione di salvataggio non supportata.'
       );
     }
 
+    const nextStates = new Map<string, ItemRuntimeState>();
     let maxOrder = 0;
 
     for (const id of this.orderedIds) {
       const saved = snapshot.items[id];
       if (!saved) {
-        this.runtimeStates.set(id, createInitialRuntimeState());
+        nextStates.set(id, createInitialRuntimeState());
         continue;
       }
 
-      if (!VALID_ITEM_STATES.has(saved.stato)) {
+      if (typeof saved !== 'object' || !VALID_ITEM_STATES.has(saved.stato)) {
         throw new Error(
-          `Stato non valido "${String(saved.stato)}" per l'oggetto "${id}" nel salvataggio.`
+          `Stato non valido "${String(saved?.stato)}" per l'oggetto "${id}" nel salvataggio.`
         );
       }
 
@@ -609,12 +616,17 @@ export class InventoryManager {
         maxOrder = ordine;
       }
 
-      this.runtimeStates.set(id, {
+      nextStates.set(id, {
         stato: saved.stato,
         esaminato: Boolean(saved.esaminato || saved.stato === 'esaminato'),
         presentato_a: uniqueSuspects,
         ordine_raccolta: saved.stato === 'nascosto' ? null : ordine,
       });
+    }
+
+    // Commit atomico solo dopo la validazione completa dello snapshot.
+    for (const [id, state] of nextStates) {
+      this.runtimeStates.set(id, state);
     }
 
     this.nextOrderCounter = Math.max(

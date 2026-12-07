@@ -195,4 +195,186 @@ describe('Save/Load, riallineamento indipendente dall’ordine, reset() e dispos
     );
     expect(onAdded).toHaveBeenCalledTimes(1);
   });
+
+  it('rifiuta JSON corrotti o malformati in InventoryManager.fromJSON senza alterare lo stato corrente', () => {
+    const inventory = new InventoryManager();
+    inventory.collectItem('pv_01_registro_strappato');
+    inventory.examineItem('pv_01_registro_strappato');
+
+    // Sintassi JSON non valida
+    expect(() => inventory.fromJSON('{ json troncato')).toThrow(SyntaxError);
+
+    // Versione non supportata
+    expect(() =>
+      inventory.fromJSON(JSON.stringify({ version: 2, nextOrderCounter: 1, items: {} }))
+    ).toThrow(/versione di salvataggio non supportata/i);
+
+    // Campo items null o array
+    expect(() =>
+      inventory.fromJSON(JSON.stringify({ version: 1, nextOrderCounter: 1, items: null }))
+    ).toThrow(/non valido/i);
+    expect(() =>
+      inventory.fromJSON(JSON.stringify({ version: 1, nextOrderCounter: 1, items: [] }))
+    ).toThrow(/non valido/i);
+
+    // Stato oggetto corrotto: deve fallire in modo atomico preservando pv_01
+    expect(() =>
+      inventory.fromJSON(
+        JSON.stringify({
+          version: 1,
+          nextOrderCounter: 3,
+          items: {
+            pv_01_registro_strappato: {
+              stato: 'nascosto',
+              esaminato: false,
+              presentato_a: [],
+              ordine_raccolta: null,
+            },
+            pv_02_fiala_veleno: {
+              stato: 'stato_inesistente',
+              esaminato: false,
+              presentato_a: [],
+              ordine_raccolta: 1,
+            },
+          },
+        })
+      )
+    ).toThrow(/Stato non valido/i);
+
+    // Lo stato in memoria prima dell'errore deve essere rimasto intatto
+    expect(inventory.getItem('pv_01_registro_strappato')?.stato).toBe('esaminato');
+    expect(inventory.getCollectedItems()).toHaveLength(1);
+  });
+
+  it('rifiuta JSON corrotti o malformati in NotebookManager.fromJSON senza alterare lo stato corrente', () => {
+    const inventory = new InventoryManager();
+    const notebook = new NotebookManager(inventory);
+
+    inventory.collectItem('pv_01_registro_strappato');
+    notebook.setEvaluation('pv_01_registro_strappato', 'pista_valida');
+
+    // Sintassi JSON non valida
+    expect(() => notebook.fromJSON('non è un json')).toThrow(SyntaxError);
+
+    // Versione non supportata
+    expect(() =>
+      notebook.fromJSON(JSON.stringify({ version: 99, entries: {}, links: [] }))
+    ).toThrow(/versione di salvataggio non supportata/i);
+
+    // Struttura entries/links malformata
+    expect(() =>
+      notebook.fromJSON(JSON.stringify({ version: 1, entries: null, links: [] }))
+    ).toThrow(/non valido/i);
+    expect(() =>
+      notebook.fromJSON(JSON.stringify({ version: 1, entries: [], links: [] }))
+    ).toThrow(/non valido/i);
+    expect(() =>
+      notebook.fromJSON(JSON.stringify({ version: 1, entries: {}, links: 'bad' }))
+    ).toThrow(/non valido/i);
+
+    // Valutazione Krow non valida
+    expect(() =>
+      notebook.fromJSON(
+        JSON.stringify({
+          version: 1,
+          entries: {
+            pv_01_registro_strappato: {
+              valutazione_krow: 'colpevole_certo',
+              reazioni_interrogatorio: {},
+              nota_personale: '',
+              letto: false,
+            },
+          },
+          links: [],
+        })
+      )
+    ).toThrow(/Valutazione Krow non valida/i);
+
+    // Stato precedente preservato
+    expect(
+      notebook.getEntry('pv_01_registro_strappato')?.valutazione_krow
+    ).toBe('pista_valida');
+  });
+
+  it('sanifica sospettati fuori cast e link duplicati/auto-referenziali in un salvataggio alterato', () => {
+    const inventory = new InventoryManager();
+    const notebook = new NotebookManager(inventory);
+
+    inventory.fromJSON(
+      JSON.stringify({
+        version: 1,
+        nextOrderCounter: 3,
+        items: {
+          pv_01_registro_strappato: {
+            stato: 'presentato',
+            esaminato: true,
+            presentato_a: ['vane', 'elena_valli', 'krow', 'vane'],
+            ordine_raccolta: 1,
+          },
+          pv_03_tavola_doppio_fondo: {
+            stato: 'raccolto',
+            esaminato: false,
+            presentato_a: [],
+            ordine_raccolta: 2,
+          },
+        },
+      })
+    );
+
+    notebook.fromJSON(
+      JSON.stringify({
+        version: 1,
+        entries: {
+          pv_01_registro_strappato: {
+            valutazione_krow: 'pista_valida',
+            reazioni_interrogatorio: {
+              vane: {
+                suspectId: 'vane',
+                reazione: 'Nega tutto.',
+                numero_presentazioni: 2,
+              },
+              elena_valli: {
+                suspectId: 'elena_valli',
+                reazione: 'Vecchio segnaposto da scartare.',
+                numero_presentazioni: 1,
+              },
+            },
+            nota_personale: 'OK',
+            letto: true,
+          },
+        },
+        links: [
+          {
+            id: 'link_1',
+            fromItemId: 'pv_01_registro_strappato',
+            toItemId: 'pv_01_registro_strappato', // self-link da scartare
+            tipo: 'conferma',
+            nota: '',
+          },
+          {
+            id: 'link_2',
+            fromItemId: 'pv_01_registro_strappato',
+            toItemId: 'pv_03_tavola_doppio_fondo',
+            tipo: 'conferma',
+            nota: 'Valido',
+          },
+          {
+            id: 'link_3',
+            fromItemId: 'pv_03_tavola_doppio_fondo',
+            toItemId: 'pv_01_registro_strappato', // duplicato simmetrico da scartare
+            tipo: 'conferma',
+            nota: 'Duplicato',
+          },
+        ],
+      })
+    );
+
+    expect(inventory.getItem('pv_01_registro_strappato')?.presentato_a).toEqual([
+      'vane',
+    ]);
+    const entry = notebook.getEntry('pv_01_registro_strappato');
+    expect(Object.keys(entry?.reazioni_interrogatorio ?? {})).toEqual(['vane']);
+    expect(notebook.getAllLinks()).toHaveLength(1);
+    expect(notebook.getAllLinks()[0]?.id).toBe('link_2');
+  });
 });

@@ -120,6 +120,7 @@ export function validateNotebookSnapshot(
     snapshot.version !== 1 ||
     typeof snapshot.entries !== 'object' ||
     snapshot.entries === null ||
+    Array.isArray(snapshot.entries) ||
     !Array.isArray(snapshot.links)
   ) {
     throw new Error(

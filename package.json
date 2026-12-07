@@ -5,12 +5,14 @@
   "type": "module",
   "description": "Ombra sul Molo — Moduli logici TypeScript (inventario, cast e taccuino di Krow)",
   "scripts": {
+    "dev:taverna": "vite --open /playground.html",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
+    "vite": "^6.0.0",
     "vitest": "^3.0.0"
   }
 }
